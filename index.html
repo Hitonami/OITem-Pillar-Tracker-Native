@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OITem Pillar Tracker v2.13.0</title>
+<title>OITem Pillar Tracker v2.16.0</title>
 <style>
   :root {
     --bg: #f4f5f7;
@@ -102,8 +102,41 @@
     padding: 12px;
     align-items: start;
   }
+  #rightCol { display: none; }
+  /* ワイド：大きいモニター向けの3列（左：標準と同じ／中央：ビューアと一括出力／右：結果） */
+  .layout.style2 { grid-template-columns: 330px minmax(0, 1.15fr) minmax(0, 1fr); }
+  .layout.style2 #rightCol { display: block; }
+  .layout.style2 #rightCol .plots { grid-template-columns: 1fr; }
+  .layout.style2 #viewCanvas { max-height: 62vh; }
+  /* ワイド（広い画面）：ページ全体はスクロールさせず、左列だけをスクロールする。
+     中央・右列は固定（中身が画面より長いときだけ、その列の中でスクロール） */
+  @media (min-width: 1401px) {
+    body.layout2 { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    body.layout2 > header { flex: none; }
+    body.layout2 .layout.style2 { flex: 1; min-height: 0; align-items: stretch; padding-bottom: 0; }
+    body.layout2 .layout.style2 > #leftCol,
+    body.layout2 .layout.style2 > main,
+    body.layout2 .layout.style2 > #rightCol { min-height: 0; overflow-y: auto; padding-bottom: 12px; }
+    body.layout2 .layout.style2 > main,
+    body.layout2 .layout.style2 > #rightCol { scrollbar-width: thin; }
+    body.layout2 .layout.style2 > #leftCol,
+    body.layout2 .layout.style2 > #rightCol { overscroll-behavior: contain; }
+    /* 中央列：ビューアは固定、一括出力は残りの高さに収め、あふれたら一括出力の中だけでスクロール */
+    body.layout2 .layout.style2 > main { overflow: hidden; display: flex; flex-direction: column; }
+    body.layout2 .layout.style2 > main > #secViewer { flex: none; }
+    body.layout2 .layout.style2 > main > #secExport { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0; }
+    body.layout2 .layout.style2 > main > #secExport > .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  }
+  /* 画面が狭いときは2列にたたみ、右列の内容は中央列の下に置く */
+  @media (max-width: 1400px) {
+    .layout.style2 { grid-template-columns: 330px minmax(0, 1fr); }
+    .layout.style2 #leftCol { grid-column: 1; grid-row: 1 / span 2; }
+    .layout.style2 > main { grid-column: 2; grid-row: 1; }
+    .layout.style2 #rightCol { grid-column: 2; grid-row: 2; }
+  }
   @media (max-width: 1000px) {
-    .layout { grid-template-columns: 1fr; }
+    .layout, .layout.style2 { grid-template-columns: 1fr; }
+    .layout.style2 #leftCol, .layout.style2 > main, .layout.style2 #rightCol { grid-column: auto; grid-row: auto; }
   }
   .panel {
     background: var(--panel);
@@ -118,6 +151,46 @@
   }
   .panel > h2 .right { margin-left: auto; font-weight: normal; }
   .panel .body { padding: 10px 12px; }
+  /* 折りたたみパネル */
+  details.panel > summary.ph {
+    list-style: none; display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 600; padding: 8px 12px; cursor: pointer; user-select: none;
+    border-radius: 8px;
+  }
+  details.panel > summary.ph::-webkit-details-marker { display: none; }
+  details.panel > summary.ph::before {
+    content: "▸"; color: var(--muted); font-size: 11px; display: inline-block; width: 10px;
+    transition: transform .15s;
+  }
+  details.panel[open] > summary.ph::before { transform: rotate(90deg); }
+  details.panel[open] > summary.ph { border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; }
+  details.panel > summary.ph:hover { background: var(--panel-2); }
+  details.panel > summary.ph .right { margin-left: auto; font-weight: normal; display: flex; align-items: center; gap: 6px; }
+  details.hint-fold { margin-top: 8px; }
+  details.hint-fold > summary { font-size: 11px; font-weight: normal; color: var(--muted); cursor: pointer; user-select: none; }
+  details.hint-fold > summary:hover { color: var(--text); }
+  .ph-btn { padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+  .ph-info { color: var(--muted); font-size: 11px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-info.warn { color: var(--warn); }
+  .seg-full { display: flex; width: 100%; }
+  .seg-full button { flex: 1; padding: 6px 4px; }
+  .seg-full button + button { border-left: 1px solid var(--border); }
+  .seg-full button small { display: block; font-size: 10px; font-weight: normal; color: var(--muted); }
+  .seg-full button.on small { color: inherit; opacity: .8; }
+  /* 解析条件の中の小見出し（折りたたみ） */
+  details.subfold { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px; background: var(--panel); }
+  details.subfold:last-child { margin-bottom: 0; }
+  details.subfold > summary.sh {
+    list-style: none; display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px; font-size: 12px; font-weight: 600; cursor: pointer; user-select: none; border-radius: 6px;
+  }
+  details.subfold > summary.sh::-webkit-details-marker { display: none; }
+  details.subfold > summary.sh::before { content: "▸"; color: var(--muted); font-size: 10px; display: inline-block; width: 9px; transition: transform .15s; }
+  details.subfold[open] > summary.sh::before { transform: rotate(90deg); }
+  details.subfold[open] > summary.sh { border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; }
+  details.subfold > summary.sh:hover { background: var(--panel-2); }
+  details.subfold > summary.sh .right { margin-left: auto; font-weight: normal; display: flex; align-items: center; }
+  details.subfold > .body { padding: 8px 10px; }
 
   button {
     font: inherit; cursor: pointer;
@@ -258,9 +331,13 @@
 
 <header>
   <h1>OITem Pillar Tracker</h1>
-  <span class="ver">v2.10.0</span>
+  <span class="ver">v2.16.0</span>
   <span class="spacer"></span>
   <span id="cvStatus">OpenCV.js 読み込み中...</span>
+  <div class="seg" id="layoutSeg" title="画面レイアウト">
+    <button data-layout="1" title="2列">標準</button>
+    <button data-layout="2" title="3列（大きいモニター向け。狭い画面では2列にたたみます）">ワイド</button>
+  </div>
   <div class="seg" id="themeSeg" title="テーマ">
     <button data-theme="auto">自動</button>
     <button data-theme="light">ライト</button>
@@ -268,11 +345,11 @@
   </div>
 </header>
 
-<div class="layout">
+<div class="layout" id="layoutRoot">
   <!-- ============ 左サイドバー ============ -->
-  <aside>
-    <section class="panel">
-      <h2>動画 <span class="right"><span id="videoCount" class="badge">0</span></span></h2>
+  <aside id="leftCol">
+    <details class="panel fold" id="pnlVideos" open>
+      <summary class="ph">動画 <span class="right"><span id="videoCount" class="badge">0</span></span></summary>
       <div class="body">
         <div class="drop" id="dropZone">
           動画をここにドロップ、または
@@ -299,32 +376,125 @@
         <div class="progress"><div id="progressBar"></div></div>
         <div id="statusText"></div>
       </div>
-    </section>
+    </details>
 
-    <section class="panel">
-      <h2>グループ（色タグ） <span class="right"><button id="addGroupBtn">＋ グループ追加</button></span></h2>
+    <details class="panel fold" id="pnlGroups">
+      <summary class="ph">グループ（色タグ） <span class="right"><span id="groupCount" class="badge">0</span><button id="addGroupBtn" class="ph-btn" title="グループを追加（欄が閉じていても押せます）">＋ 追加</button></span></summary>
       <div class="body">
         <ul id="groupList"></ul>
         <div class="hint">色の四角をクリックすると色を選べます（18 色のパレット、または任意の色・カラーコード）。名前は直接編集できます。動画への割り当ては、動画リストの各行のプルダウンか、チェックした動画への一括割り当てで行います。</div>
       </div>
-    </section>
+    </details>
 
-    <section class="panel">
-      <h2>ログ（解析条件・結果の再現）</h2>
+    <details class="panel fold" id="pnlSettings" open>
+      <summary class="ph">解析条件 <span class="right"><span id="settingsName" class="ph-info"></span></span></summary>
+      <div class="body" style="padding:8px">
+        <details class="subfold" id="pnlRoi">
+          <summary class="sh">ROI <span class="right" style="gap:6px"><span id="roiSummary" class="ph-info"></span><button id="applyRoiAllBtn" class="ph-btn" title="この動画の ROI（形状・位置・大きさ・設定フレーム）を他のすべての動画に設定します（欄が閉じていても押せます）">全動画に適用</button></span></summary>
+          <div class="body settings-body">
+            <div class="hint" id="roiFrameInfo" style="margin:0 0 4px"></div>
+            <div class="row tight">
+              <div class="seg" id="roiShapeSeg">
+                <button data-shape="circle" class="on">円</button>
+                <button data-shape="rect">四角</button>
+              </div>
+              <span class="hint" style="margin:0">ドラッグで新規作成</span>
+            </div>
+            <div class="grid3" style="margin-top:6px">
+              <div class="field"><label id="lblA">cx</label><input type="number" id="roiA" step="1"></div>
+              <div class="field"><label id="lblB">cy</label><input type="number" id="roiB" step="1"></div>
+              <div class="field"><label id="lblC">r</label><input type="number" id="roiC" step="1"></div>
+              <div class="field" id="roiDField" style="display:none"><label>h</label><input type="number" id="roiD" step="1"></div>
+            </div>
+            <div class="row tight">
+              <button id="applyRoiBtn">数値を適用</button>
+              <button id="copyRoiBtn">ROIをコピー</button>
+              <button id="clearRoiBtn">ROIをクリア</button>
+            </div>
+            <div class="row tight">
+              <button id="autoRoiBtn" title="学習データをもとに、表示中のフレームでピラー頂点を探して ROI を置きます">自動 ROI（この動画）</button>
+              <button id="autoRoiAllBtn" title="ROI 未設定の動画すべてに、ROI 設定フレーム（既定は frame 0）で自動 ROI を置きます">ROI 未設定の動画に自動 ROI</button>
+            </div>
+            <div class="hint" id="autoRoiInfo" style="margin-top:4px"></div>
+          </div>
+        </details>
+        <details class="subfold" id="pnlConv" open>
+          <summary class="sh">物理量換算 <span class="right"><span id="convSummary" class="ph-info"></span></span></summary>
+          <div class="body settings-body">
+            <div class="field"><label>ピラー径（ばね定数[N/m]）</label>
+              <div class="seg seg-full" id="pillarSeg"></div>
+            </div>
+            <div class="field" style="margin-top:8px"><label>スケール</label><select id="setScalePreset"></select></div>
+            <div class="field" id="scaleCustomBox" style="display:none;margin-top:6px"><label>スケール (µm/px) を直接入力</label><input type="text" id="setUmPerPx" inputmode="decimal" placeholder="例: 24/11" title="数値または分数（例: 24/11）"></div>
+            <div class="hint" id="scaleResult"></div>
+            <div class="hint" id="kResult" style="margin-top:2px"></div>
+          </div>
+        </details>
+        <details class="subfold" id="pnlApply">
+          <summary class="sh">他の動画への適用 <span class="right" style="gap:6px"><button id="applyAllVideosBtn" class="ph-btn" title="表示中の動画の解析条件（ROI 以外）を、チェックに関係なく他のすべての動画にコピーします（欄が閉じていても押せます）">全動画に適用</button></span></summary>
+          <div class="body settings-body">
+            <div class="hint" id="settingsTarget" style="margin:0 0 6px;font-weight:600"></div>
+            <div class="apply-box" style="border:none;padding:0;background:none">
+              <div class="hint" style="margin:0 0 4px">表示中の動画の解析条件（ROI 以外：FPS・探索範囲・明るさ・低スコア判定・スケール・ばね定数・出力設定）を、チェックした動画にコピーします。</div>
+              <div class="row tight" style="margin-top:0">
+                <button id="applyTgtAll" class="linkish">すべて選択</button>
+                <button id="applyTgtNone" class="linkish">選択解除</button>
+                <select id="applyTgtGroup" style="width:auto;flex:1;min-width:0;font-size:11px;padding:1px 4px" title="グループ単位で選択"></select>
+              </div>
+              <div id="applyTargets"></div>
+              <div class="row tight">
+                <button id="applyAllBtn">選択した動画に解析条件を適用</button>
+              </div>
+            </div>
+          </div>
+        </details>
+        <details class="subfold" id="pnlTrack">
+          <summary class="sh">トラッキング <span class="right"><span id="trackSummary" class="ph-info"></span></span></summary>
+          <div class="body settings-body">
+            <div class="grid2">
+              <div class="field"><label>FPS <span id="fpsSrc"></span></label><input type="number" id="setFps" min="0.1" step="0.01"></div>
+              <div class="field"><label>探索範囲 (px)</label><input type="number" id="setMargin" min="5" step="5"></div>
+              <div class="field"><label>ピラー頂点の明るさ</label>
+                <select id="setPolarity">
+                  <option value="dark">背景より暗い</option>
+                  <option value="bright">背景より明るい</option>
+                </select>
+              </div>
+              <div class="field"><label>低スコア判定 (&lt;)</label><input type="number" id="setMinScore" min="0" max="1" step="0.05"></div>
+            </div>
+            <div class="field" style="margin-top:6px"><label>位置の求め方</label>
+              <select id="setCenterMethod" title="テンプレート位置：ROI 全体の模様の一致位置をサブピクセルで求めます（照明むらに強く、静止時の揺れが小さい）。輪郭の外接円：二値化した輪郭の最小外接円の中心（v2.10 以前の方式）。">
+                <option value="template">テンプレート位置（サブピクセル・推奨）</option>
+                <option value="contour">輪郭の外接円の中心（従来）</option>
+              </select>
+            </div>
+          </div>
+        </details>
+        <details class="subfold" id="pnlOutput">
+          <summary class="sh">出力 <span class="right"><span id="outSummary" class="ph-info"></span></span></summary>
+          <div class="body settings-body">
+            <label class="check"><input type="checkbox" id="setRecord"> オーバーレイ動画を記録</label>
+            <label class="check"><input type="checkbox" id="setTrajectory"> 赤点の軌跡を表示</label>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <details class="panel fold" id="pnlLog">
+      <summary class="ph">ログ（解析条件・結果の再現） <span class="right"><button id="loadLogBtn" class="ph-btn" title="ログ（.json）を読み込み（欄が閉じていても押せます）">読み込み</button></span></summary>
       <div class="body">
         <div class="row tight">
           <button id="saveLogBtn">ログを保存 (.json)</button>
-          <button id="loadLogBtn">ログを読み込み</button>
           <input type="file" id="logInput" accept=".json,application/json" hidden>
         </div>
         <div class="hint">
           ログには全動画の ROI・解析条件・換算条件・結果が入ります。読み込むと、同じファイル名の動画に条件を適用します。動画を後から追加しても自動で紐づきます。その後「解析」を実行すると、ログの結果との差を表示します。
         </div>
       </div>
-    </section>
+    </details>
 
-    <section class="panel">
-      <h2>ROI 学習データ <span class="right" id="dsCount" style="color:var(--muted);font-size:11px"></span></h2>
+    <details class="panel fold" id="pnlDataset">
+      <summary class="ph">ROI 学習データ <span class="right" id="dsCount" style="color:var(--muted);font-size:11px"></span></summary>
       <div class="body">
         <div class="hint" id="dsLocation" style="margin:0 0 4px"></div>
         <div class="row tight">
@@ -351,109 +521,13 @@
           書き出した .json は「読み込み（統合）」で合算できます。ログ（.json）と動画を読み込んで解析しても、過去の ROI を集められます。
         </div>
       </div>
-    </section>
+    </details>
 
-    <section class="panel">
-      <h2>解析条件 <span class="right" id="settingsTarget" style="color:var(--muted);font-size:11px"></span></h2>
-      <div class="body" id="settingsPanel">
-        <div class="sub">ROI（どのフレームでも指定可）</div>
-        <div class="hint" id="roiFrameInfo" style="margin:0 0 4px"></div>
-        <div class="row tight">
-          <div class="seg" id="roiShapeSeg">
-            <button data-shape="circle" class="on">円</button>
-            <button data-shape="rect">四角</button>
-          </div>
-          <span class="hint" style="margin:0">ドラッグで新規作成</span>
-        </div>
-        <div class="grid3" style="margin-top:6px">
-          <div class="field"><label id="lblA">cx</label><input type="number" id="roiA" step="1"></div>
-          <div class="field"><label id="lblB">cy</label><input type="number" id="roiB" step="1"></div>
-          <div class="field"><label id="lblC">r</label><input type="number" id="roiC" step="1"></div>
-          <div class="field" id="roiDField" style="display:none"><label>h</label><input type="number" id="roiD" step="1"></div>
-        </div>
-        <div class="row tight">
-          <button id="applyRoiBtn">数値を適用</button>
-          <button id="copyRoiBtn">ROIをコピー</button>
-          <button id="clearRoiBtn">ROIをクリア</button>
-        </div>
-        <div class="row tight">
-          <button id="applyRoiAllBtn" title="この動画の ROI（形状・位置・大きさ）を他のすべての動画に設定します">ROI を全動画に適用</button>
-        </div>
-        <div class="row tight">
-          <button id="autoRoiBtn" title="学習データをもとに、表示中のフレームでピラー頂点を探して ROI を置きます">自動 ROI（この動画）</button>
-          <button id="autoRoiAllBtn" title="ROI 未設定の動画すべてに、ROI 設定フレーム（既定は frame 0）で自動 ROI を置きます">ROI 未設定の動画に自動 ROI</button>
-        </div>
-        <div class="hint" id="autoRoiInfo" style="margin-top:4px"></div>
-
-        <div class="sub">トラッキング</div>
-        <div class="grid2">
-          <div class="field"><label>FPS <span id="fpsSrc"></span></label><input type="number" id="setFps" min="0.1" step="0.01"></div>
-          <div class="field"><label>探索範囲 (px)</label><input type="number" id="setMargin" min="5" step="5"></div>
-          <div class="field"><label>ピラー頂点の明るさ</label>
-            <select id="setPolarity">
-              <option value="dark">背景より暗い</option>
-              <option value="bright">背景より明るい</option>
-            </select>
-          </div>
-          <div class="field"><label>低スコア判定 (&lt;)</label><input type="number" id="setMinScore" min="0" max="1" step="0.05"></div>
-        </div>
-        <div class="field" style="margin-top:6px"><label>位置の求め方</label>
-          <select id="setCenterMethod" title="テンプレート位置：ROI 全体の模様の一致位置をサブピクセルで求めます（照明むらに強く、静止時の揺れが小さい）。輪郭の外接円：二値化した輪郭の最小外接円の中心（v2.10 以前の方式）。">
-            <option value="template">テンプレート位置（サブピクセル・推奨）</option>
-            <option value="contour">輪郭の外接円の中心（従来）</option>
-          </select>
-        </div>
-
-        <div class="sub">物理量換算</div>
-        <div class="grid2">
-          <div class="field"><label>スケール (µm/px)</label><input type="text" id="setUmPerPx" inputmode="decimal" placeholder="例: 24/11" title="数値または分数（例: 24/11）"></div>
-          <div class="field"><label>ばね定数の入力</label>
-            <select id="setKMode">
-              <option value="direct">直接入力</option>
-              <option value="geometry">寸法から計算</option>
-            </select>
-          </div>
-        </div>
-        <div id="kDirectBox" class="grid2" style="margin-top:6px">
-          <div class="field"><label>k (N/m)</label><input type="number" id="setK" min="0" step="0.001"></div>
-        </div>
-        <div id="kGeomBox" style="display:none;margin-top:6px">
-          <div class="grid3">
-            <div class="field"><label>E (MPa)</label><input type="number" id="setE" min="0" step="0.1"></div>
-            <div class="field"><label>直径 D (µm)</label><input type="number" id="setD" min="0" step="0.1"></div>
-            <div class="field"><label>高さ L (µm)</label><input type="number" id="setL" min="0" step="0.1"></div>
-          </div>
-          <div class="hint">k = 3πED⁴ / (64L³)（片持ち円柱梁）</div>
-        </div>
-        <div class="hint" id="scaleResult"></div>
-        <div class="hint" id="kResult" style="margin-top:2px"></div>
-
-        <div class="sub">出力</div>
-        <label class="check"><input type="checkbox" id="setRecord"> オーバーレイ動画を記録</label>
-        <label class="check"><input type="checkbox" id="setTrajectory"> 赤点の軌跡を表示</label>
-
-        <div class="sub">他の動画への適用</div>
-        <div class="apply-box">
-          <div class="hint" style="margin:0 0 4px">表示中の動画の解析条件（ROI 以外：FPS・探索範囲・明るさ・低スコア判定・スケール・ばね定数・出力設定）を、チェックした動画にコピーします。</div>
-          <div class="row tight" style="margin-top:0">
-            <button id="applyTgtAll" class="linkish">すべて選択</button>
-            <button id="applyTgtNone" class="linkish">選択解除</button>
-            <select id="applyTgtGroup" style="width:auto;flex:1;min-width:0;font-size:11px;padding:1px 4px" title="グループ単位で選択"></select>
-          </div>
-          <div id="applyTargets"></div>
-          <div class="row tight">
-            <button id="applyAllBtn">選択した動画に解析条件を適用</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel">
+    <details class="panel fold" id="pnlHelp">
+      <summary class="ph">使い方</summary>
       <div class="body">
-        <details>
-          <summary>使い方</summary>
-          <ul>
-            <li>FPS は動画ファイルから自動で読み取ります（MP4・MOV・AVI・WebM。読めない場合は再生して推定し、それも無理なら 50 fps）。ハイスピードカメラなど、撮影時の fps と動画に記録された再生用の fps が違う場合は、「解析条件」の FPS に撮影時の値を入力してください（「他の動画への適用」で他の動画にも反映できます）。ログを読み込んだ動画はログの FPS を使い、動画の値と違う場合は ⚠ で知らせます。</li>
+          <ul style="margin:0;padding-left:18px">
+            <li>FPS は動画ファイルから自動で読み取ります（MP4・MOV・AVI・WebM。読めない場合は再生して推定し、それも無理なら 50 fps）。ハイスピードカメラなど、撮影時の fps と動画に記録された再生用の fps が違う場合は、「解析条件」→「トラッキング」の FPS に撮影時の値を入力してください（「他の動画への適用」で他の動画にも反映できます）。ログを読み込んだ動画はログの FPS を使い、動画の値と違う場合は ⚠ で知らせます。</li>
             <li>スライダーで見やすいフレームを表示し、ピラー頂点を ROI で囲みます（どのフレームでも可）。ROI を描いたフレームが「ROI 設定フレーム」になり、そのフレームの画像をテンプレートとして前後両方向に追跡します。内側をドラッグすると移動、ハンドルをドラッグするとサイズ変更、選択中に矢印キーで 1px（Shift で 10px）ずつ移動します。</li>
             <li>自動 ROI：解析で集めた学習データ（過去の ROI と画像）と表示中フレームを照合し、最も多くのサンプルが一致した位置に ROI を置きます。自動 ROI はオレンジで表示されます。一致度が低い動画は「自動ROI 要確認」になるので、確認・修正してから解析してください。直した ROI は次から学習データになります。</li>
             <li>赤点は、「位置の求め方」が「テンプレート位置」（既定）のときは ROI の模様がいちばんよく一致した位置（サブピクセル）から求めた ROI の中心、「輪郭の外接円」のときは二値化したピラー頂点輪郭の最小外接円の中心です。変位は最初に検出したフレームを基準にします。y は画像の下向きが正です。</li>
@@ -462,15 +536,14 @@
             <li>オーバーレイ動画は MediaRecorder で作るため、再生速度が元動画と一致しない場合があります。定量評価には CSV を使ってください。</li>
             <li>OpenCV.js は、同じフォルダに <code>opencv.js</code> があればそれを優先して使います（オフラインで使えます）。</li>
           </ul>
-        </details>
       </div>
-    </section>
+    </details>
   </aside>
 
   <!-- ============ メイン ============ -->
   <main>
-    <section class="panel">
-      <h2><span id="viewerTitle">ビューア</span><span class="right" id="modeLabel"></span></h2>
+    <details class="panel fold" id="secViewer" open>
+      <summary class="ph"><span id="viewerTitle">ビューア</span><span class="right"><span id="modeLabel" class="ph-info" style="max-width:60%"></span></span></summary>
       <div class="body">
         <div class="viewer-wrap">
           <canvas id="viewCanvas" tabindex="0" width="640" height="360"></canvas>
@@ -485,9 +558,9 @@
           <button id="roiFrameBtn" title="ROI を設定したフレームへ移動">ROI 設定フレームへ</button>
         </div>
       </div>
-    </section>
+    </details>
 
-    <section class="panel">
+    <section class="panel" id="secResults">
       <h2>結果
         <span class="right row tight" style="margin:0">
           <button id="csvBtn">CSV（この動画）</button>
@@ -502,9 +575,11 @@
           <div class="plot-box">
             <div class="plot-title">
               <select id="metricSelect">
+                <option value="dpx">変位 |d| (px)</option>
                 <option value="d">変位 |d| (µm)</option>
-                <option value="dxdy">変位 dx, dy (µm)</option>
                 <option value="F">力 |F| (µN)</option>
+                <option value="dxdypx">変位 dx, dy (px)</option>
+                <option value="dxdy">変位 dx, dy (µm)</option>
                 <option value="FxFy">力 Fx, Fy (µN)</option>
                 <option value="score">マッチングスコア</option>
               </select>
@@ -524,7 +599,7 @@
             <canvas id="timePlot"></canvas>
           </div>
           <div class="plot-box">
-            <div class="plot-title">軌跡 dx–dy (µm)</div>
+            <div class="plot-title" id="xyTitle">軌跡 dx–dy (µm)</div>
             <canvas id="xyPlot"></canvas>
           </div>
         </div>
@@ -544,7 +619,7 @@
       </div>
     </section>
 
-    <section class="panel">
+    <section class="panel" id="secExport">
       <h2>一括出力 <span class="right" style="color:var(--muted);font-size:11px;font-weight:normal">チェックした動画が対象です</span></h2>
       <div class="body">
         <div class="list-tools" style="margin-top:0">
@@ -558,10 +633,15 @@
           <button id="xlsxBtn" class="primary">Excel（サンプルごとにシート）＋ログ</button>
           <button id="zipOverlayBtn">オーバーレイ動画を一括ダウンロード (ZIP)</button>
         </div>
-        <div class="hint">Excel には「Summary」（全サンプルの条件と最大変位・最大力）、「Overlay」（Web の重ね描画と同じ配色の重ね描画グラフ）、動画ごとのシート（A〜Q 列に測定データ、S〜T 列に解析条件、V 列から右に Web と同じ 6 種類のグラフ）が入ります。グラフはセルを参照しているので、値を編集するとグラフも更新されます。Excel を保存すると、同じ名前のログ（_trackerlog.json、読み込んでいる全動画の条件と結果）も自動で保存されます。初回はブラウザが「複数ファイルのダウンロード」の許可を求めることがあるので、許可してください。オーバーレイ動画はこのページを開いている間だけ保持されるため、ページを閉じる前に保存してください。</div>
+        <details class="hint-fold">
+          <summary>出力内容の説明</summary>
+          <div class="hint" style="margin-top:4px">Excel には「Summary」（全サンプルの条件と最大変位・最大力）、「Overlay」（Web の重ね描画と同じ配色の重ね描画グラフ）、動画ごとのシート（A〜Q 列に測定データ、S〜T 列に解析条件、V 列から右に Web と同じ 6 種類のグラフ）が入ります。グラフはセルを参照しているので、値を編集するとグラフも更新されます。Excel を保存すると、同じ名前のログ（_trackerlog.json、読み込んでいる全動画の条件と結果）も自動で保存されます。初回はブラウザが「複数ファイルのダウンロード」の許可を求めることがあるので、許可してください。オーバーレイ動画はこのページを開いている間だけ保持されるため、ページを閉じる前に保存してください。</div>
+        </details>
       </div>
     </section>
   </main>
+  <!-- ワイド（3列）のときだけ使う右列 -->
+  <aside id="rightCol"></aside>
 </div>
 
 <div id="colorPop" role="dialog" aria-label="グループの色">
@@ -577,7 +657,7 @@
 
 <script>
 "use strict";
-const APP_VERSION = "2.13.0";
+const APP_VERSION = "2.16.0";
 const LOG_FORMAT = "oitem-pillar-tracker-log";
 
 // ------------------------------------------------------------------
@@ -587,9 +667,24 @@ const DEFAULT_SETTINGS = {
   fps: 50, fpsSource: "default",
   margin: 40, polarity: "dark", minScore: 0.5, centerMethod: "template",
   roiShape: "circle", roi: null, roiFrame: 0, roiSource: null,
-  umPerPx: 24 / 11, umPerPxText: "24/11", kMode: "direct", k_N_per_m: 0.748, E_MPa: 2, D_um: 10, L_um: 30,
+  scalePreset: "std", umPerPx: 24 / 11, umPerPxText: "24/11",
+  pillar: "phi10", k_N_per_m: null,   // k_N_per_m は過去ログの値を使うとき（pillar = "log"）だけ
   recordOverlay: true, showTrajectory: true
 };
+// ===== 研究室・ピラーごとの換算値（ここを書き換えると選択肢が変わります） =====
+// スケール：研究室・撮影系ごとの µm/px。value は数値または分数の文字列
+const SCALE_PRESETS = [
+  { id: "std",           label: "横山研_4×",      value: "24/11" },   // 既定（id は旧版との互換のため std のまま）
+  { id: "nakamura_10x",  label: "中村研_10×",      value: "1.86" },
+  { id: "yokoyama_4x15", label: "横山研_4×1.5×",  value: "16/11" },
+  { id: "nakamura_4x",   label: "中村研_4×",      value: "4.651" }
+];
+// ばね定数：ピラー径ごとの k [N/m]。k が null の径は「未設定」として力を計算しない
+const PILLAR_PRESETS = [
+  { id: "phi10", label: "Φ1.0 mm", k: 0.748 },
+  { id: "phi08", label: "Φ0.8 mm", k: 0.365 }
+];
+const SCALE_CUSTOM = "custom", PILLAR_LOG = "log";
 const TRACKING_KEYS = ["fps", "margin", "polarity", "centerMethod", "roi", "roiFrame"];
 
 const state = {
@@ -683,6 +778,7 @@ function refreshGroupsUi() {
   drawPlots();
 }
 function renderGroupList() {
+  $("groupCount").textContent = state.groups.length;
   const ul = $("groupList");
   ul.innerHTML = "";
   if (!state.groups.length) {
@@ -743,7 +839,10 @@ function assignChecked() {
   refreshGroupsUi();
   setStatus(`${targets.length} 本を「${gid ? state.groups.find(g => g.id === gid).name : "未分類"}」に割り当てました。`);
 }
-$("addGroupBtn").onclick = () => {
+$("addGroupBtn").onclick = ev => {
+  // 見出し内のボタン：欄の開閉はせず、追加後に名前を入力できるよう欄を開く
+  if (ev) ev.preventDefault();
+  $("pnlGroups").open = true;
   const g = addGroup();
   refreshGroupsUi();
   const inputs = $("groupList").querySelectorAll('input[type=text]');
@@ -1240,8 +1339,10 @@ function updateButtons() {
   $("pngBtn").disabled = !state.videos.some(v => v.results.length);
   $("frameSlider").disabled = state.running || !e || !e.file;
   for (const id of ["firstFrameBtn", "prevFrameBtn", "nextFrameBtn", "roiFrameBtn"]) $(id).disabled = state.running || !e || !e.file;
-  for (const el of $("settingsPanel").querySelectorAll("input,select,button")) el.disabled = state.running || !e;
+  for (const el of document.querySelectorAll(".settings-body input, .settings-body select, .settings-body button")) el.disabled = state.running || !e;
+  updateSettingSummaries();
   updateApplyBtn();
+  $("applyAllVideosBtn").disabled = state.running || state.busy || !e || state.videos.length < 2;
   $("applyRoiAllBtn").disabled = state.running || state.busy || !e || !e.settings.roi || state.videos.length < 2;
   updateDatasetButtons();
 }
@@ -1249,19 +1350,85 @@ function updateButtons() {
 // ------------------------------------------------------------------
 // 解析条件フォーム
 // ------------------------------------------------------------------
-function computeK(s) {
-  if (s.kMode === "geometry") {
-    const E = s.E_MPa * 1e6, D = s.D_um * 1e-6, L = s.L_um * 1e-6;
-    if (!(E > 0 && D > 0 && L > 0)) return NaN;
-    const kNm = 3 * Math.PI * E * Math.pow(D, 4) / (64 * Math.pow(L, 3));
-    return kNm; // N/m
+// 閉じていても分かるよう、各欄の見出しに現在の値を出す
+function updateSettingSummaries() {
+  const e = active();
+  const set = (id, text, warn) => { const el = $(id); if (!el) return; el.textContent = text; el.classList.toggle("warn", !!warn); };
+  if (!e) { for (const id of ["roiSummary", "trackSummary", "convSummary", "outSummary"]) set(id, ""); return; }
+  const s = e.settings;
+  if (!s.roi) set("roiSummary", "未設定", true);
+  else {
+    const shape = s.roi.type === "rect" ? "四角" : "円";
+    const src = s.roiSource === "auto" ? (e.autoRoi && e.autoRoi.low ? "・自動 要確認" : "・自動") : "";
+    set("roiSummary", `${shape}・frame ${s.roiFrame || 0}${src}`, s.roiSource === "auto" && e.autoRoi && e.autoRoi.low);
   }
-  return s.k_N_per_m;
+  set("trackSummary", `${s.fps} fps・±${s.margin} px・${(s.centerMethod || "template") === "contour" ? "輪郭" : "テンプレート"}`);
+  const k = computeK(s);
+  const sp = SCALE_PRESETS.find(x => x.id === s.scalePreset);
+  const scaleText = sp ? sp.label.split("（")[0] : `${s.umPerPxText || Number(s.umPerPx).toPrecision(4)} µm/px`;
+  set("convSummary", `${scaleText}・${pillarLabel(s)}` + (Number.isFinite(k) ? "" : "（k 未設定）"), !Number.isFinite(k));
+  set("outSummary", [s.recordOverlay ? "動画記録" : "記録なし", s.showTrajectory ? "軌跡" : null].filter(Boolean).join("・"));
+}
+function pillarOf(s) { return PILLAR_PRESETS.find(p => p.id === s.pillar) || null; }
+function pillarLabel(s) {
+  const p = pillarOf(s);
+  return p ? p.label : s.pillar === PILLAR_LOG ? "ログの値" : String(s.pillar || "");
+}
+function computeK(s) {
+  const p = pillarOf(s);
+  if (p) return p.k == null ? NaN : p.k;
+  return s.k_N_per_m == null ? NaN : Number(s.k_N_per_m);   // 過去ログの値
+}
+// 過去の設定（直接入力・寸法から計算）での k を求める（ログ読み込み時の変換用）
+function legacyK(ls) {
+  if (ls.kMode === "geometry") {
+    const E = ls.E_MPa * 1e6, D = ls.D_um * 1e-6, L = ls.L_um * 1e-6;
+    return E > 0 && D > 0 && L > 0 ? 3 * Math.PI * E * Math.pow(D, 4) / (64 * Math.pow(L, 3)) : NaN;
+  }
+  if (ls.k_N_per_m != null) return Number(ls.k_N_per_m);
+  if (ls.k_nN_per_um != null) return ls.k_nN_per_um / 1000;
+  return NaN;
+}
+function fillConvSelects() {
+  const e = active();
+  const s = e ? e.settings : DEFAULT_SETTINGS;
+  const sp = $("setScalePreset");
+  sp.innerHTML = "";
+  for (const p of SCALE_PRESETS) sp.add(new Option(p.label, p.id));
+  sp.add(new Option("直接入力…", SCALE_CUSTOM));
+  sp.value = SCALE_PRESETS.some(p => p.id === s.scalePreset) ? s.scalePreset : SCALE_CUSTOM;
+  $("scaleCustomBox").style.display = sp.value === SCALE_CUSTOM ? "" : "none";
+  // ばね定数：ピラー径ごとのボタン（過去ログの値を使っている動画だけ「ログの値」ボタンも出す）
+  const seg = $("pillarSeg");
+  seg.innerHTML = "";
+  const items = PILLAR_PRESETS.map(p => ({ id: p.id, label: p.label, sub: p.k == null ? "未設定" : `${p.k}${p.tentative ? "（仮）" : ""}` }));
+  if (s.pillar === PILLAR_LOG) items.push({ id: PILLAR_LOG, label: "ログの値", sub: `${Number(s.k_N_per_m).toPrecision(4)}` });
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.pillar = it.id;
+    b.className = it.id === s.pillar ? "on" : "";
+    b.innerHTML = `<span></span><small></small>`;
+    b.querySelector("span").textContent = it.label;
+    b.querySelector("small").textContent = it.sub;
+    b.disabled = state.running || !e;
+    b.onclick = () => {
+      const cur = active();
+      if (!cur || cur.settings.pillar === it.id) return;
+      onSettingChanged("pillar", it.id);
+      fillConvSelects();
+      updateKUi();
+    };
+    seg.appendChild(b);
+  }
 }
 function loadSettingsForm() {
   const e = active();
   const s = e ? e.settings : DEFAULT_SETTINGS;
-  $("settingsTarget").textContent = e ? e.name : "";
+  $("settingsTarget").textContent = e ? `コピー元：${e.name}` : "";
+  $("settingsTarget").title = e ? e.name : "";
+  $("settingsName").textContent = e ? e.name : "";
+  $("settingsName").title = e ? e.name : "";
   $("setFps").value = Number(Number(s.fps).toFixed(6));  // 表示だけ丸める（29.97003 など）
   $("fpsSrc").textContent = fpsSourceText(e);
   $("setMargin").value = s.margin;
@@ -1269,11 +1436,7 @@ function loadSettingsForm() {
   $("setCenterMethod").value = s.centerMethod || "template";
   $("setMinScore").value = s.minScore;
   $("setUmPerPx").value = s.umPerPxText || String(s.umPerPx);
-  $("setKMode").value = s.kMode;
-  $("setK").value = s.k_N_per_m;
-  $("setE").value = s.E_MPa;
-  $("setD").value = s.D_um;
-  $("setL").value = s.L_um;
+  fillConvSelects();
   $("setRecord").checked = s.recordOverlay;
   $("setTrajectory").checked = s.showTrajectory;
   const shape = s.roi ? s.roi.type : s.roiShape;
@@ -1283,13 +1446,20 @@ function loadSettingsForm() {
   updateButtons();
 }
 function updateKUi() {
+  updateSettingSummaries();
   const e = active();
   const s = e ? e.settings : DEFAULT_SETTINGS;
-  $("kDirectBox").style.display = s.kMode === "direct" ? "" : "none";
-  $("kGeomBox").style.display = s.kMode === "geometry" ? "" : "none";
   const k = computeK(s);
+  const p = pillarOf(s);
   $("scaleResult").textContent = `スケール = ${Number(s.umPerPx).toPrecision(7)} µm/px`;
-  $("kResult").textContent = Number.isFinite(k) ? `使用する k = ${k.toPrecision(4)} N/m（F [µN] = k [N/m] × d [µm]）` : "k を計算できません（値を確認してください）";
+  const kr = $("kResult");
+  if (Number.isFinite(k)) {
+    kr.textContent = `${pillarLabel(s)}：k = ${k.toPrecision(4)} N/m` + (p && p.tentative ? "（仮の値）" : "") + "（F [µN] = k [N/m] × d [µm]）";
+    kr.style.color = p && p.tentative ? "var(--warn)" : "";
+  } else {
+    kr.textContent = `${pillarLabel(s)} のばね定数がまだ設定されていません。力（µN）は計算されません。`;
+    kr.style.color = "var(--warn)";
+  }
 }
 function setRoiShapeUi(shape) {
   for (const b of $("roiShapeSeg").querySelectorAll("button")) b.classList.toggle("on", b.dataset.shape === shape);
@@ -1312,6 +1482,7 @@ function onSettingChanged(key, value) {
   const old = e.settings[key];
   e.settings[key] = value;
   if (TRACKING_KEYS.includes(key) && e.results.length && JSON.stringify(old) !== JSON.stringify(value)) e.stale = true;
+  updateSettingSummaries();
   renderVideoList();
   renderResults();
 }
@@ -1347,16 +1518,28 @@ $("setUmPerPx").addEventListener("change", () => {
   const v = parseScale(text);
   if (!Number.isFinite(v)) { alert("スケールは数値または分数（例: 24/11）で入力してください"); loadSettingsForm(); return; }
   e.settings.umPerPxText = text;
+  e.settings.scalePreset = SCALE_CUSTOM;
   onSettingChanged("umPerPx", v);
   updateKUi();
 });
-bindNum("setK", "k_N_per_m");
-bindNum("setE", "E_MPa");
-bindNum("setD", "D_um");
-bindNum("setL", "L_um");
+$("setScalePreset").onchange = () => {
+  const e = active();
+  if (!e) return;
+  const id = $("setScalePreset").value;
+  e.settings.scalePreset = id;
+  const p = SCALE_PRESETS.find(x => x.id === id);
+  if (p) {
+    e.settings.umPerPxText = p.value;
+    onSettingChanged("umPerPx", parseScale(p.value));
+    $("setUmPerPx").value = p.value;
+  }
+  $("scaleCustomBox").style.display = id === SCALE_CUSTOM ? "" : "none";
+  if (id === SCALE_CUSTOM) $("setUmPerPx").focus();
+  updateKUi();
+};
+
 $("setPolarity").onchange = () => onSettingChanged("polarity", $("setPolarity").value);
 $("setCenterMethod").onchange = () => onSettingChanged("centerMethod", $("setCenterMethod").value);
-$("setKMode").onchange = () => { onSettingChanged("kMode", $("setKMode").value); updateKUi(); };
 $("setRecord").onchange = () => onSettingChanged("recordOverlay", $("setRecord").checked);
 $("setTrajectory").onchange = () => { onSettingChanged("showTrajectory", $("setTrajectory").checked); renderViewer(); };
 
@@ -1399,7 +1582,7 @@ $("copyRoiBtn").onclick = () => {
 };
 $("clearRoiBtn").onclick = () => setRoi(null);
 // 「他の動画への適用」：コピーする設定キー（ROI 以外）
-const APPLY_KEYS = ["fps", "fpsSource", "margin", "polarity", "centerMethod", "minScore", "umPerPx", "umPerPxText", "kMode", "k_N_per_m", "E_MPa", "D_um", "L_um", "recordOverlay", "showTrajectory"];
+const APPLY_KEYS = ["fps", "fpsSource", "margin", "polarity", "centerMethod", "minScore", "scalePreset", "umPerPx", "umPerPxText", "pillar", "k_N_per_m", "recordOverlay", "showTrajectory"];
 function renderApplyTargets() {
   const box = $("applyTargets");
   if (!box) return;
@@ -1443,7 +1626,8 @@ $("applyTgtGroup").onchange = () => {
   for (const v of state.videos) v.applySel = val === "none" ? !groupOf(v) : v.groupId === Number(val);
   renderApplyTargets();
 };
-$("applyRoiAllBtn").onclick = async () => {
+$("applyRoiAllBtn").onclick = async ev => {
+  if (ev) ev.preventDefault();   // 見出し内のボタン：欄を開閉しない
   const e = active();
   if (!e) return;
   const r = e.settings.roi;
@@ -1483,11 +1667,10 @@ $("applyRoiAllBtn").onclick = async () => {
     (resized ? `解像度が異なる ${resized} 本は画面内に収まるよう調整しています。` : "") +
     "ピラーの位置が動画ごとにずれていないか、各動画の ROI 設定フレームで確認してください。");
 };
-$("applyAllBtn").onclick = async () => {
+// 表示中の動画の解析条件（ROI 以外）を targets にコピーする
+async function applyConditionsTo(targets) {
   const e = active();
-  if (!e) return;
-  const targets = applyTargetList();
-  if (!targets.length) { alert("適用先の動画にチェックを入れてください"); return; }
+  if (!e || !targets.length) return;
   const refetch = [];
   for (const v of targets) {
     if (v.settings.fps !== e.settings.fps && v.file) refetch.push(v);
@@ -1507,6 +1690,18 @@ $("applyAllBtn").onclick = async () => {
   updateButtons();
   renderResults();
   setStatus(`「${e.name}」の解析条件（ROI 以外）を ${targets.length} 本に適用しました: ${targets.map(v => v.name).join("、")}`);
+}
+$("applyAllBtn").onclick = async () => {
+  const targets = applyTargetList();
+  if (!targets.length) { alert("適用先の動画にチェックを入れてください"); return; }
+  await applyConditionsTo(targets);
+};
+// 見出しの「全動画に適用」：チェックに関係なく、他のすべての動画へ
+$("applyAllVideosBtn").onclick = async ev => {
+  if (ev) ev.preventDefault();   // 見出し内のボタン：欄を開閉しない
+  const e = active();
+  if (!e) return;
+  await applyConditionsTo(state.videos.filter(v => v !== e));
 };
 
 // ------------------------------------------------------------------
@@ -2084,6 +2279,9 @@ async function trackVideo(e, label) {
   e.repro = e.logResults ? compareWithLog(e) : null;
 }
 
+function isWideActive() {
+  return document.body.classList.contains("layout2") && window.matchMedia("(min-width: 1401px)").matches;
+}
 async function runAnalysis(list) {
   if (!cvReady) { alert("OpenCV.js の読み込みが完了していません"); return; }
   const targets = list.filter(e => e.file && e.settings.roi && e.firstFrame);
@@ -2091,6 +2289,8 @@ async function runAnalysis(list) {
   if (!targets.length) { alert("解析できる動画がありません（動画の読み込みと ROI 設定が必要です）"); return; }
   state.running = true;
   state.abort = false;
+  // 解析中は進み具合が見えるようビューアを開く
+  $("secViewer").open = true;
   updateButtons();
   updateModeLabel();
   let done = 0, collected = 0;
@@ -2124,6 +2324,8 @@ async function runAnalysis(list) {
     const e = active();
     updateOverlayPreview();
     await gotoFrame(0);
+    // ワイド表示：解析が終わったらビューアを閉じ、一括出力欄に場所を譲る
+    if (!state.abort && done > 0 && isWideActive()) $("secViewer").open = false;
   }
   if (state.abort) setStatus(`中止しました（完了 ${done} 本）。中止した動画は途中までの結果です。`);
   else if (!$("statusText").classList.contains("err")) setStatus(`解析完了: ${done} 本${skipped ? `（ROI 未設定などで ${skipped} 本スキップ）` : ""}` +
@@ -2159,6 +2361,7 @@ function summarize(e) {
     frames: rows.length,
     detected: valid.length,
     max_d_um: valid.length ? maxBy("du") : null,
+    max_d_px: valid.length ? maxBy("d") : null,
     max_F_uN: valid.length ? maxBy("F") : null,
     mean_score: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
     low_score_frames: rows.filter(r => r.low).length,
@@ -2202,7 +2405,8 @@ function renderResults() {
   box.innerHTML =
     stat("検出フレーム", `${sm.detected}/${sm.frames}`) +
     stat("最大変位 |d|", fmt(sm.max_d_um, 3), "µm") +
-    stat("最大力 |F|", fmt(sm.max_F_uN, 3), "µN") +
+    stat("最大変位 |d|", fmt(sm.max_d_px, 2), "px") +
+    stat("最大力 |F|", fmt(sm.max_F_uN, 3) || "–", "µN") +
     stat("平均スコア", fmt(sm.mean_score, 3)) +
     stat("低スコア", sm.low_score_frames, "frames") +
     stat("k", Number.isFinite(sm.k_N_per_m) ? sm.k_N_per_m.toPrecision(4) : "–", "N/m");
@@ -2401,6 +2605,8 @@ function plot(c, opt) {
 const METRIC_DEF = {
   d: { label: "|d| (µm)", comps: [["|d|", "du"]] },
   dxdy: { label: "変位 (µm)", comps: [["dx", "dxu"], ["dy", "dyu"]] },
+  dpx: { label: "|d| (px)", comps: [["|d|", "d"]] },
+  dxdypx: { label: "変位 (px)", comps: [["dx", "dx"], ["dy", "dy"]] },
   F: { label: "|F| (µN)", comps: [["|F|", "F"]] },
   FxFy: { label: "力 (µN)", comps: [["Fx", "Fx"], ["Fy", "Fy"]] },
   score: { label: "score", comps: [["score", "score"]] }
@@ -2412,7 +2618,7 @@ function singleSeries(e, metric, colors) {
   const low = rows.map((r, i) => (r.low ? i : -1)).filter(i => i >= 0);
   return METRIC_DEF[metric].comps.map(([name, key], j) => ({
     name, xs, ys: rows.map(r => r[key]), color: colors[j],
-    lowIdx: metric === "d" || metric === "F" ? low : null, highlight: state.viewFrame
+    lowIdx: metric === "d" || metric === "dpx" || metric === "F" ? low : null, highlight: state.viewFrame
   }));
 }
 // 重ね描画：色はグループ（または動画）、成分は線種で区別
@@ -2428,6 +2634,10 @@ function drawPlots() {
   const overlay = state.plotMode === "overlay";
   const colors = SERIES_COLORS.map(cssVar);
   const def = METRIC_DEF[metric];
+  // 変位を px で見ているときは、軌跡も px で描く。軌跡は動画で見たとおりになるよう dy を上向き正で描く（データ・CSV は下向き正のまま）
+  const xyUnit = metric === "dpx" || metric === "dxdypx" ? "px" : "µm";
+  const xyKeys = xyUnit === "px" ? ["dx", "dy"] : ["dxu", "dyu"];
+  $("xyTitle").textContent = `軌跡 dx–dy (${xyUnit})`;
   let series = [], xy = [], legendItems = null, xyLegend = null;
 
   if (overlay) {
@@ -2448,7 +2658,7 @@ function drawPlots() {
           highlight: act ? state.viewFrame : null
         });
       });
-      xy.push({ name: v.name, xs: rows.map(r => r.dxu), ys: rows.map(r => r.dyu), color, width: act ? 2.4 : 1.2, alpha: act || vids.length < 4 ? 1 : 0.8, highlight: act ? state.viewFrame : null });
+      xy.push({ name: v.name, xs: rows.map(r => r[xyKeys[0]]), ys: rows.map(r => (r[xyKeys[1]] == null ? null : -r[xyKeys[1]])), color, width: act ? 2.4 : 1.2, alpha: act || vids.length < 4 ? 1 : 0.8, highlight: act ? state.viewFrame : null });
     }
     if (state.colorBy === "group") {
       const seen = new Map();
@@ -2465,7 +2675,7 @@ function drawPlots() {
   } else if (e && e.results.length) {
     series = singleSeries(e, metric, colors);
     const rows = derive(e);
-    xy = [{ name: "trajectory", xs: rows.map(r => r.dxu), ys: rows.map(r => r.dyu), color: colors[0], highlight: state.viewFrame }];
+    xy = [{ name: "trajectory", xs: rows.map(r => r[xyKeys[0]]), ys: rows.map(r => (r[xyKeys[1]] == null ? null : -r[xyKeys[1]])), color: colors[0], highlight: state.viewFrame }];
   }
   const marker = e && e.results.length && (!overlay || e.visible) ? state.viewFrame / e.settings.fps : null;
   plot($("timePlot"), {
@@ -2474,7 +2684,7 @@ function drawPlots() {
     empty: overlay ? "表示するデータがありません（下のリストでチェックしてください）" : "解析結果がありません"
   });
   plot($("xyPlot"), {
-    series: xy, xLabel: "dx (µm)", yLabel: "dy (µm, 下向き正)", equal: true,
+    series: xy, xLabel: `dx (${xyUnit})`, yLabel: `dy (${xyUnit}, 上向き正)`, equal: true,
     legendItems: xyLegend || [], empty: overlay ? "表示するデータがありません" : "解析結果がありません"
   });
 }
@@ -2624,6 +2834,7 @@ document.addEventListener("mousedown", ev => {
   if (pop.style.display === "block" && !pop.contains(ev.target) && !ev.target.classList.contains("swatch-btn")) closeColorPop();
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeColorPop(); });
+$("leftCol").addEventListener("scroll", () => closeColorPop());
 
 // ------------------------------------------------------------------
 // 出力：CSV
@@ -2653,7 +2864,8 @@ function csvMeta(e) {
     `# target_polarity: ${s.polarity} (OTSU, ${s.polarity === "bright" ? "THRESH_BINARY" : "THRESH_BINARY_INV"})`,
     `# center_method: ${(s.centerMethod || "template") === "contour" ? "minEnclosingCircle of OTSU contour" : "template match position with parabolic subpixel peak (ROI center)"} / template: TM_CCOEFF_NORMED (grayscale, ROI frame)`,
     `# um_per_px: ${s.umPerPx}${s.umPerPxText ? ` (${s.umPerPxText})` : ""}`,
-    `# k_N_per_m: ${Number.isFinite(k) ? k.toPrecision(6) : ""} (${s.kMode}${s.kMode === "geometry" ? `: E=${s.E_MPa}MPa D=${s.D_um}um L=${s.L_um}um` : ""})`,
+    `# pillar: ${pillarLabel(s)}`,
+    `# k_N_per_m: ${Number.isFinite(k) ? k.toPrecision(6) : "(not set)"}`,
     `# low_score_threshold: ${s.minScore}`,
     `# reference: first detected frame; y axis points down`
   ];
@@ -2943,10 +3155,9 @@ function conditionPairs(e) {
     ["center_method", (s.centerMethod || "template") === "contour" ? "contour (minEnclosingCircle)" : "template (subpixel)"],
     ["um_per_px", s.umPerPx],
     ["um_per_px_input", s.umPerPxText || String(s.umPerPx)],
-    ["k_N_per_m", Number.isFinite(k) ? rnd(k, 6) : null],
-    ["k_mode", s.kMode],
+    ["pillar", pillarLabel(s)],
+    ["k_N_per_m", Number.isFinite(k) ? rnd(k, 6) : "(未設定)"],
   ];
-  if (s.kMode === "geometry") pairs.push(["E_MPa", s.E_MPa], ["D_um", s.D_um], ["L_um", s.L_um]);
   pairs.push(
     ["low_score_threshold", s.minScore],
     ["analyzed_at", e.analyzedAt || ""],
@@ -2975,11 +3186,11 @@ function videoSheetGrid(e) {
   return grid;
 }
 function summaryGrid(vids, sheetNames) {
-  const head = ["sheet", "video_file", "group", "fps", "roi", "roi_frame", "um_per_px", "k_N_per_m", "frames", "detected", "max_d_um", "max_F_uN", "mean_score", "low_score_frames", "analyzed_at", "stale"];
+  const head = ["sheet", "video_file", "group", "fps", "roi", "roi_frame", "um_per_px", "pillar", "k_N_per_m", "frames", "detected", "max_d_um", "max_F_uN", "mean_score", "low_score_frames", "analyzed_at", "stale"];
   const grid = [head];
   vids.forEach((v, i) => {
     const sm = summarize(v);
-    grid.push([sheetNames[i], v.name, groupName(v) || "(未分類)", v.settings.fps, roiText(v.settings.roi), v.settings.roiFrame || 0, v.settings.umPerPx,
+    grid.push([sheetNames[i], v.name, groupName(v) || "(未分類)", v.settings.fps, roiText(v.settings.roi), v.settings.roiFrame || 0, v.settings.umPerPx, pillarLabel(v.settings),
       rnd(sm.k_N_per_m, 6), sm.frames, sm.detected, rnd(sm.max_d_um, 4), rnd(sm.max_F_uN, 4), rnd(sm.mean_score, 4),
       sm.low_score_frames, v.analyzedAt || "", v.stale ? "yes" : "no"]);
   });
@@ -3074,7 +3285,7 @@ $("xlsxBtn").onclick = async () => {
     const datas = vids.map(xlSeriesData);
     const colorNote = state.colorBy === "group" ? "色 = グループ色（実線 x 成分 / 破線 y 成分）" : "色 = 動画ごと（実線 x 成分 / 破線 y 成分）";
     const sheets = [
-      { name: "Summary", grid: summaryGrid(vids, names), opts: { boldRows: new Set([0]), freezeRow: 1, widths: [18, 24, 14, 6, 28, 9, 10, 12, 8, 9, 10, 10, 10, 9, 24, 6] } },
+      { name: "Summary", grid: summaryGrid(vids, names), opts: { boldRows: new Set([0]), freezeRow: 1, widths: [18, 24, 14, 6, 28, 9, 10, 10, 12, 8, 9, 10, 10, 10, 9, 24, 6] } },
       { name: "Overlay", grid: [[`全サンプルの重ね描画（${vids.length} 本）  ${colorNote}`]], opts: { boldRows: new Set([0]) }, charts: overlayCharts(vids, names, datas) }
     ];
     vids.forEach((v, i) => {
@@ -3164,7 +3375,7 @@ $("saveLogBtn").onclick = () => {
   downloadLog(`${name}_trackerlog_${timestamp()}.json`);
   setStatus("ログを保存しました。");
 };
-$("loadLogBtn").onclick = () => $("logInput").click();
+$("loadLogBtn").onclick = ev => { if (ev) ev.preventDefault(); $("logInput").click(); };
 $("logInput").onchange = async () => {
   const f = $("logInput").files[0];
   $("logInput").value = "";
@@ -3182,10 +3393,21 @@ async function applyLog(log) {
   for (const g of log.groups || []) findOrCreateGroup(g.name, g.color);
   for (const lv of log.videos) {
     const settings = Object.assign(cloneObj(DEFAULT_SETTINGS), lv.settings || {});
-    // 旧形式ログ（k を nN/µm で保存）からの変換：1 nN/µm = 0.001 N/m
-    if (lv.settings && lv.settings.k_nN_per_um != null && lv.settings.k_N_per_m == null) settings.k_N_per_m = lv.settings.k_nN_per_um / 1000;
-    delete settings.k_nN_per_um;
-    if (lv.settings && lv.settings.umPerPxText == null) settings.umPerPxText = String(settings.umPerPx);
+    const ls = lv.settings || {};
+    if (ls.umPerPxText == null) settings.umPerPxText = String(settings.umPerPx);
+    // 旧形式ログ（ばね定数を直接入力・寸法から計算していた頃）：同じ値の径があればそれを、なければ「ログの値」を使う
+    if (!ls.pillar) {
+      const k0 = legacyK(ls);
+      const match = PILLAR_PRESETS.find(p => p.k != null && Number.isFinite(k0) && Math.abs(p.k - k0) < 1e-9);
+      if (match) { settings.pillar = match.id; settings.k_N_per_m = null; }
+      else if (Number.isFinite(k0)) { settings.pillar = PILLAR_LOG; settings.k_N_per_m = k0; }
+    }
+    // スケール：同じ値のプリセットがあればそれ、なければ「直接入力」
+    if (!ls.scalePreset) {
+      const sp = SCALE_PRESETS.find(p => Math.abs(parseScale(p.value) - settings.umPerPx) < 1e-12);
+      settings.scalePreset = sp ? sp.id : SCALE_CUSTOM;
+    }
+    for (const key of ["k_nN_per_um", "kMode", "E_MPa", "D_um", "L_um"]) delete settings[key];
     settings.fpsSource = "log";
     if (settings.roi && !settings.roiSource) settings.roiSource = "log";  // 旧形式ログ：ROI は手動設定
     if (!lv.settings || !lv.settings.centerMethod) settings.centerMethod = "contour";  // v2.10 以前のログは従来の求め方で再現
@@ -3898,7 +4120,56 @@ $("dsBrowserBtn").onclick = () => {
 
 initDataset();
 
+// ------------------------------------------------------------------
+// 画面レイアウト（標準：2列／ワイド：3列）
+// ------------------------------------------------------------------
+const LAYOUTS = {
+  1: { left: ["pnlVideos", "pnlGroups", "pnlSettings", "pnlLog", "pnlDataset", "pnlHelp"], main: ["secViewer", "secResults", "secExport"], right: [] },
+  2: { left: ["pnlVideos", "pnlGroups", "pnlSettings", "pnlLog", "pnlDataset", "pnlHelp"], main: ["secViewer", "secExport"], right: ["secResults"] }
+};
+function applyLayout(n) {
+  const L = LAYOUTS[n] ? n : 1;
+  const cfg = LAYOUTS[L];
+  const cols = { left: $("leftCol"), main: document.querySelector("#layoutRoot > main"), right: $("rightCol") };
+  for (const [col, list] of Object.entries(cfg)) for (const id of list) cols[col].appendChild($(id));
+  $("layoutRoot").classList.toggle("style2", L === 2);
+  document.body.classList.toggle("layout2", L === 2);
+  for (const b of $("layoutSeg").querySelectorAll("button")) b.classList.toggle("on", Number(b.dataset.layout) === L);
+  try { localStorage.setItem("oitem-layout", String(L)); } catch {}
+  requestAnimationFrame(() => { drawPlots(); });
+}
+for (const b of $("layoutSeg").querySelectorAll("button")) b.onclick = () => applyLayout(Number(b.dataset.layout));
+// ワイド（広い画面）：中央・右列の上でホイールを回しても左列をスクロールする
+// （中央・右列の中身が長くてその列自体がスクロールできる場合は、その列を優先）
+function canScroll(el, dy) {
+  if (!el || el.scrollHeight <= el.clientHeight + 1) return false;
+  return dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0;
+}
+document.addEventListener("wheel", ev => {
+  if (!document.body.classList.contains("layout2") || ev.ctrlKey || !window.matchMedia("(min-width: 1401px)").matches) return;
+  const left = $("leftCol");
+  if (left.contains(ev.target)) return;                       // 左列の上はそのまま
+  if (ev.target.closest && ev.target.closest("#colorPop, select")) return;
+  const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * left.clientHeight : ev.deltaY;
+  // 一括出力欄があふれているとき：その上のホイールは一括出力欄だけを動かす（端に達しても左列には伝えない）
+  const exp = document.querySelector("#secExport > .body");
+  if (exp && exp.contains(ev.target) || ev.target.closest && ev.target.closest("#secExport")) {
+    if (exp && exp.scrollHeight > exp.clientHeight + 1) {
+      if (!canScroll(exp, dy)) ev.preventDefault();
+      return;
+    }
+  }
+  const col = ev.target.closest && ev.target.closest("#rightCol");
+  if (col && canScroll(col, dy)) return;                      // その列が自分でスクロールできるときは任せる
+  if (!dy) return;
+  ev.preventDefault();
+  left.scrollBy({ top: dy, behavior: "auto" });
+}, { passive: false });
+
 // 初期表示
+let savedLayout = 1;
+try { savedLayout = Number(localStorage.getItem("oitem-layout")) || 1; } catch {}
+applyLayout(savedLayout);
 let savedTheme = "dark";
 try { savedTheme = localStorage.getItem("oitem-theme") || "dark"; } catch {}
 applyTheme(savedTheme);

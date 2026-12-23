@@ -51,6 +51,18 @@ async function nativeFrame(e, t) {
 }
 ''')
 
+# ---------------------------------------------------------------- 画面の設定（テーマ・レイアウトなど）はアプリのデータフォルダに保存
+# （ネイティブ版は起動ごとにポートが変わり、localStorage が引き継がれないため）
+rep('const NATIVE = window.__OITEM_NATIVE__ || null;\n', '''const NATIVE = window.__OITEM_NATIVE__ || null;
+if (NATIVE && NATIVE.prefs) {
+  const prefs = Object.assign({}, NATIVE.prefs);
+  const send = (key, value) => fetch("/api/prefs", { method: "POST", headers: { "X-Token": NATIVE.token, "Content-Type": "application/json" }, body: JSON.stringify({ key, value }) }).catch(() => {});
+  Storage.prototype.getItem = function (k) { return this === window.localStorage ? (Object.prototype.hasOwnProperty.call(prefs, k) ? prefs[k] : null) : null; };
+  Storage.prototype.setItem = function (k, v) { if (this === window.localStorage) { prefs[k] = String(v); send(k, String(v)); } };
+  Storage.prototype.removeItem = function (k) { if (this === window.localStorage) { delete prefs[k]; send(k, null); } };
+}
+''')
+
 # ---------------------------------------------------------------- OpenCV.js は読まない
 rep('(function loadOpenCv() {\n', '''(function loadOpenCv() {
   if (NATIVE) {

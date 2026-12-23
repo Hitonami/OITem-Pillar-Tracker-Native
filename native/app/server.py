@@ -24,7 +24,7 @@ import numpy as np
 import tracker
 
 APP_NAME = "OITem Pillar Tracker"
-NATIVE_VERSION = "1.3.0"
+NATIVE_VERSION = "1.4.1"
 
 
 def resource_dir():
@@ -323,6 +323,8 @@ class App:
         self.pool = ThreadPoolExecutor(max_workers=self.workers)
         self.save_dialog = None  # pywebview が設定する: (name, data: bytes) -> path | None
         self._dataset = None
+        self._prefs = None
+        self._prefs_lock = threading.Lock()
         self.folder_dialog = None  # pywebview が設定する: () -> path | None
         self.lock = threading.Lock()
 
@@ -338,11 +340,38 @@ class App:
             self._dataset = RoiDataset()
         return self._dataset
 
+    # --- 画面の設定（テーマ・レイアウトなど。Web 版の localStorage の代わり） ---
+    def prefs_path(self):
+        return os.path.join(user_data_dir(), "prefs.json")
+
+    def prefs(self):
+        if self._prefs is None:
+            try:
+                with open(self.prefs_path(), encoding="utf-8") as f:
+                    d = json.load(f)
+                self._prefs = {str(k): str(v) for k, v in d.items()} if isinstance(d, dict) else {}
+            except Exception:  # noqa: BLE001
+                self._prefs = {}
+        return self._prefs
+
+    def set_pref(self, key, value):
+        with self._prefs_lock:
+            p = self.prefs()
+            if value is None:
+                p.pop(key, None)
+            else:
+                p[key] = str(value)[:10000]
+            tmp = self.prefs_path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(p, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, self.prefs_path())
+
     def index_html(self):
         with open(os.path.join(resource_dir(), "web", "index.html"), encoding="utf-8") as f:
             html = f.read()
         cfg = json.dumps({"token": self.token, "version": NATIVE_VERSION, "workers": self.workers,
-                          "saveDialog": self.save_dialog is not None})
+                          "saveDialog": self.save_dialog is not None, "prefs": self.prefs()})
+        cfg = cfg.replace("</", "<\\/")  # 設定値に </script> などが入っても壊れないように
         inject = f"<script>window.__OITEM_NATIVE__ = {cfg};</script>\n"
         return html.replace("<script>", inject + "<script>", 1)
 
@@ -473,6 +502,13 @@ def make_handler(app: App):
                     app.jobs[j.id] = j
                     app.pool.submit(j.run, app.tmpdir)
                     return self.send(200, {"job": j.id})
+                if path == "/api/prefs":
+                    d = json.loads(self.body() or b"{}")
+                    key = d.get("key")
+                    if not isinstance(key, str) or not key or len(key) > 200:
+                        return self.err(400, "bad key")
+                    app.set_pref(key, d.get("value"))
+                    return self.send(200, {"ok": True})
                 if path == "/api/dataset/put":
                     d = json.loads(self.body() or b"{}")
                     app.dataset.put_many(d.get("samples") or [])
