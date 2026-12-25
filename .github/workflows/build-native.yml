@@ -1,6 +1,7 @@
 name: Build native app
 
-# 先生の Mac 等の「セルフホストランナー」で Apple Silicon 版を、GitHub のマシンで Intel 版・Windows 版を作る。
+# 研究室の Mac（セルフホストランナー）で Apple Silicon 版を、GitHub のマシンで Windows 版を作る。
+# （Intel Mac 版は研究室で使わないため作らない）
 # 公開リポジトリなので、他人のプルリクエストではこのワークフローを動かさない（push・タグ・手動実行のみ）。
 on:
   push:
@@ -27,10 +28,6 @@ jobs:
           - runner: [self-hosted, macOS, ARM64]
             artifact: OITem-Pillar-Tracker-macOS-AppleSilicon
             optional: false
-          # Intel 版：GitHub の Mac。混雑で割り当てられなくても、実行全体は失敗扱いにしない
-          - runner: macos-15-intel
-            artifact: OITem-Pillar-Tracker-macOS-Intel
-            optional: true
           - runner: windows-latest
             artifact: OITem-Pillar-Tracker-Windows
             optional: false
