@@ -15,7 +15,6 @@ GitHub の **Actions** タブ → 「Build native app」→ 最新の実行 → 
 | ファイル | 対象 |
 |---|---|
 | `OITem-Pillar-Tracker-macOS-AppleSilicon.zip` | M1 以降の Mac |
-| `OITem-Pillar-Tracker-macOS-Intel.zip` | Intel Mac |
 | `OITem-Pillar-Tracker-Windows.zip` | Windows 10 / 11（64 bit） |
 
 ### macOS
